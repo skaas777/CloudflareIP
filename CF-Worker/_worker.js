@@ -6,7 +6,7 @@
 
 import { connect } from 'cloudflare:sockets';
 
-let 我的VL密钥 = '04c808e2-0b59-47b0-a54b-32fc7ef1c902';//UUID
+let 我的VL密钥 = 'c195a66a-2150-4159-8fe1-e4c149fa7c82';//UUID
 let 反代IP = 'proxyip.cmliussss.net'; //反代IP
 
 export default {
