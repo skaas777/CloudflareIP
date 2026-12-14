@@ -1,5 +1,6 @@
 import socket
 import re
+import sys
 import time
 import threading
 from queue import Queue
@@ -12,7 +13,7 @@ TEST_TIMEOUT = 3  # 测试超时时间(秒)
 TEST_PORT = 443   # 测试端口
 MAX_THREADS = 30  # 最大线程数
 TOP_NODES = 100    # 显示和保存前N个最快节点
-TXT_OUTPUT_FILE = "IP.txt"    # TXT结果保存文件
+TXT_OUTPUT_FILE = "All.txt"    # TXT结果保存文件
 
 # 国家代码到中文国家名称的映射
 COUNTRY_CODES = {
@@ -308,7 +309,9 @@ class CloudflareNodeTester:
                     f.write(line)
             
         except Exception as e:
-            print(f"保存结果失败: {e}")
+            # 不能只打印：写入失败要向上抛出，让进程以非零码退出
+            print(f"保存结果失败: {e}", file=sys.stderr)
+            raise
 
 # IP地理位置查询功能
 def batch_query_ip_countries():
@@ -413,7 +416,9 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\n用户中断了程序")
     except Exception as e:
-        print(f"程序出错: {e}")
+        # 以非零退出码结束，让 CI 如实失败，而不是生成不完整结果
+        print(f"程序出错: {e}", file=sys.stderr)
+        raise SystemExit(1)
 
 
 

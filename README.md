@@ -17,3 +17,11 @@
 <b>免费Vless节点e</b>：https://raw.githubusercontent.com/gslege/CloudflareIP/refs/heads/main/Vless.txt
 
 公益节点用的人多，会消耗完每天的流量额度，建议使用<a href=https://github.com/gslege/CloudflareIP/blob/main/CF-Worker/_worker.js>_worker.js</a>自己部署！
+
+## 自动更新（GitHub Actions）
+
+只有一个工作流 `.github/workflows/update-ip-lists.yml`：按固定顺序依次运行 `py/` 下的生成脚本，全部成功后才提交一次生成结果，任何脚本失败都会让运行失败。
+
+- 每天 03:17（北京时间）定时运行一次，作为最低频率的兜底与失败重试。
+- 也可在 Actions 页面手动运行，可只选部分脚本；手动运行默认只验证、不提交。
+- 页面与节点订阅使用：`Me.txt` `SG.txt` `JP.txt` `US.txt` `DE.txt` `NL.txt` `Cdtools.txt` `Cfxyz.txt`（另有手工维护的 `country.txt` `More.txt`）；`All.txt` `Domain.txt` `Vless.txt` 作为 raw 下载入口保留。

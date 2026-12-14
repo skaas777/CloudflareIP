@@ -1,0 +1,111 @@
+name: Update IP lists
+
+# 12 个互不相关、会各自 push 回 main 的工作流合并为一个串行任务：
+#   - 生成脚本按固定顺序逐个执行，任意一个失败即让 job 失败（不再 || true / 吞异常）
+#   - 全部脚本跑完后只提交、只 push 一次，不会互相覆盖
+#   - job 级 concurrency 保证同一时间只有一个运行在执行/push
+#
+# 触发方式：
+#   schedule           每天一次（最低频率、兜底），避免频繁改写生成结果
+#   workflow_dispatch  手动运行（全部或指定脚本），默认不提交，只验证生成过程
+# 不再使用 push 触发：提交生成结果不会再引发下一次 push 运行。
+
+on:
+  schedule:
+    - cron: '17 19 * * *'   # 每天 19:17 UTC（北京时间 03:17）
+  workflow_dispatch:
+    inputs:
+      scripts:
+        description: '要运行的脚本（空格分隔，留空=全部）'
+        required: false
+        default: ''
+        type: string
+      commit:
+        description: '把生成结果提交并推送回仓库'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: update-ip-lists
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # 只需要提交生成结果的权限
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45   # 防止手动/异常请求长期占用免费额度
+    env:
+      SCRIPTS: ${{ inputs.scripts }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        # 不吞错误：依赖装不上直接失败
+        run: python -m pip install --upgrade pip && python -m pip install -r requirements.txt
+
+      - name: Compile scripts
+        run: |
+          python -m compileall -q py
+          rm -rf py/__pycache__
+
+      - name: Check files consumed by the page and subscriptions
+        run: python py/check_outputs.py
+
+      - name: Generate lists
+        run: |
+          set -euo pipefail
+          if [ -z "${SCRIPTS// /}" ]; then
+            names="All Cdtools Cfxyz Domain Vless Me DE JP NL SG US"
+          else
+            names="$SCRIPTS"
+          fi
+          for name in $names; do
+            case "$name" in
+              All|Cdtools|Cfxyz|Domain|Vless|Me|DE|JP|NL|SG|US) ;;
+              *) echo "::error::未知脚本: $name"; exit 2 ;;
+            esac
+            echo "::group::py/${name}.py"
+            # 每个脚本成功时自行写入其固定输出文件（见 py/*.py 中的 OUTPUT 常量），
+            # 这里不再用 shell 重定向，避免与脚本输出路径不一致。
+            python "py/${name}.py"
+            echo "::endgroup::"
+          done
+
+      - name: Verify generated files
+        # 每个脚本都要求产出非空文件；缺失或为空视为失败，不提交半成品
+        run: |
+          set -euo pipefail
+          for f in All Cdtools Cfxyz Domain Vless Me DE JP NL SG US; do
+            [ -s "${f}.txt" ] || { echo "::error file=${f}.txt::${f}.py 未生成非空 ${f}.txt"; exit 1; }
+          done
+          python py/check_outputs.py --all
+
+      - name: Commit results
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.commit)
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- All.txt Cdtools.txt Cfxyz.txt Domain.txt Vless.txt Me.txt DE.txt JP.txt NL.txt SG.txt US.txt
+          if git diff --cached --quiet; then
+            echo "生成结果无变化，跳过提交"
+            exit 0
+          fi
+          git commit -m "Auto update IP lists [skip ci]"
+          # 不静默吞掉推送失败；concurrency 已保证同一时间只有一个运行在写 main
+          git push
