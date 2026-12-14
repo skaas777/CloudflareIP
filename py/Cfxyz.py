@@ -6,6 +6,7 @@ from urllib.error import URLError, HTTPError
 
 
 URL = "https://ip.164746.xyz/"
+OUTPUT_FILE = "Cfxyz.txt"
 
 
 def fetch_text(url: str, timeout_seconds: float = 10.0) -> str:
@@ -218,13 +219,10 @@ def main() -> int:
     for ip, speed in sorted_pairs:
         print(f"{ip}#【测速 Nodes】{speed}".strip())
 
-    # also write to xyz.txt
-    try:
-        with open("xyz.txt", "w", encoding="utf-8") as f:
-            for ip, speed in sorted_pairs:
-                f.write(f"{ip}#[测速 Nodes] {speed}".strip() + "\n")
-    except Exception as exc:
-        print(f"Failed to write xyz.txt: {exc}", file=sys.stderr)
+    # 写入仓库中实际被页面/下载使用的固定文件名（原为 xyz.txt，无人使用）
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+        for ip, speed in sorted_pairs:
+            f.write(f"{ip}#【测速 Nodes】{speed}".strip() + "\n")
     return 0
 
 
